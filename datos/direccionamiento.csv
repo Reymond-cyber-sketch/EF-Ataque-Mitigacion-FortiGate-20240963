@@ -1,0 +1,8 @@
+equipo,interfaz,direccion,prefijo,funcion
+PC usuario Windows,VMware Network Adapter VMnet1,10.24.96.10,25,Victima del laboratorio
+PC usuario Windows,VMware Network Adapter VMnet1,192.168.178.1,24,Gestion de GNS3 VM
+FGT-20240963,port2,10.24.96.1,25,Gateway de la red de usuarios
+FGT-20240963,port2 secundaria,192.168.178.2,24,GUI de gestion
+FGT-20240963,port3,10.24.96.129,28,Gateway de la red de servicios
+KALI-20240963-1,eth0,10.24.96.130,28,Portal original HTTPS y copia HTTP de prueba
+GNS3 VM,eth0,192.168.178.128,24,Servidor de virtualizacion

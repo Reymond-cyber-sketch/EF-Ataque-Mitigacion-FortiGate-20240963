@@ -1,0 +1,37 @@
+Reymond Daniel Guerrero Cruz — 2024 0963
+Evidencias del examen final del 9 de diciembre de 2026
+
+CAPTURA HTTP ANTES DEL BLOQUEO
+Archivo: imagenes/02-ataque-post-credenciales.png
+Paquete seleccionado: 97
+Origen: 10.24.96.10
+Destino: 10.24.96.130:80
+Método y recurso: POST /login HTTP/1.1
+Host: acceso-20240963.test
+Usuario de prueba visible: alumno20240963
+Clave de prueba visible: Prueba-EF-20240963!
+Resultado observado: los campos del formulario HTTP son legibles en Wireshark.
+La captura también contiene una solicitud anterior con otra pareja de datos;
+el paquete 97 es el que corresponde a la cuenta admitida por el programa.
+
+BLOQUEO
+Archivo: imagenes/03-despues-sitio-falso-bloqueado.png
+Resultado observado: página de bloqueo de FortiGate para acceso-20240963.test.
+Motivo mostrado: Local URLfilter Block.
+Log original: fortigate-bloqueo.log, copiado de la consola compartida.
+Fecha y hora del equipo: 2026-12-09 07:24:04, zona -0800.
+Hora equivalente UTC-4: 2026-12-09 11:24:04.
+Perfil: EF-BLOQUEO-20240963. Política: 2. Acción: blocked.
+
+CONTINUIDAD DEL PORTAL LEGÍTIMO
+Archivo: imagenes/04-despues-portal-legitimo-https.png
+Resultado observado: formulario legítimo disponible por HTTPS después
+del bloqueo; el navegador muestra https://portal-20240963.test.
+
+RECEPCIÓN EN EL PROGRAMA
+El código guarda exclusivamente la cuenta de prueba definida en
+/lab/ef_20240963/credenciales-prueba.jsonl y la muestra en su consola.
+Este paquete conserva la captura real enviada y el log original del
+firewall. No incluye un archivo JSONL ni un PCAP reconstruido.
+Durante la grabación se debe mostrar la nueva recepción en la consola
+del programa, además de la petición nueva en Wireshark.

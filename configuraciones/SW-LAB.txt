@@ -1,0 +1,20 @@
+Reymond Daniel Guerrero Cruz — 2024 0963
+Examen final: ataque y mitigación
+
+Equipo: Ethernet switch integrado de GNS3.
+Nombre actual del nodo: SW-LAB.
+Identificación para la grabación: SW-EF-20240963.
+
+En GNS3, abrir Configure del switch y mantener estos dos puertos:
+
+Puerto Ethernet1 | VLAN 99 | Access | MGMTCloud eth0
+Puerto Ethernet2 | VLAN 99 | Access | FortiGate Ethernet1 / port2
+
+El PC Windows accede por el adaptador VMware VMnet1 y MGMTCloud.
+Kali se conecta directamente a FortiGate Ethernet2 / port3.
+Los otros puertos y los equipos anteriores no participan en este examen.
+
+El switch integrado no tiene consola de RouterOS ni de Cisco. Su
+configuración se realiza en GNS3; este archivo documenta los puertos
+necesarios para reproducir el segmento activo.
+Cambiar la etiqueta del nodo a SW-EF-20240963 conserva los mismos puertos.

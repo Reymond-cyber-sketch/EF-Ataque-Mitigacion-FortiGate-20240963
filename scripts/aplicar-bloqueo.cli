@@ -1,0 +1,9 @@
+config webfilter urlfilter
+    edit 20
+        config entries
+            edit 1
+                set action block
+            next
+        end
+    next
+end

@@ -1,0 +1,5 @@
+execute log filter reset
+execute log filter device 0
+execute log filter category 3
+execute log filter view-lines 5
+execute log display

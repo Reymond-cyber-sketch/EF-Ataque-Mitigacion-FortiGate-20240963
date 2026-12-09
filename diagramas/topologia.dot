@@ -1,0 +1,19 @@
+digraph EF {
+    graph [rankdir=TB, bgcolor="white", pad="0.35", nodesep="0.35", ranksep="0.5",
+           fontname="DejaVu Sans", labelloc=t,
+           label="Examen final · Ataque y mitigación\nReymond Daniel Guerrero Cruz — 2024 0963\nDiagrama lógico del segmento activo"];
+    node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=11,
+          color="#294E72", fillcolor="#EDF4FB", margin="0.18,0.12"];
+    edge [dir=none, fontname="DejaVu Sans", fontsize=10, color="#385877"];
+    pc [label="PC usuario · Windows\nVMnet1: 10.24.96.10/25\nGestión: 192.168.178.1/24"];
+    cloud [label="MGMTCloud\nVMware VMnet1", fillcolor="#F0F3F6"];
+    sw [label="Switch integrado GNS3 · SW-LAB\nEtiqueta de examen: SW-EF-20240963\nEthernet1 y Ethernet2 · Access VLAN 99"];
+    fgt [label="FGT-20240963\nport2: 10.24.96.1/25\nport3: 10.24.96.129/28\nFiltro URL en política HTTP", fillcolor="#FFF0E8", color="#B75125"];
+    kali [label="KALI-20240963-1\neth0: 10.24.96.130/28\nOriginal HTTPS: portal-20240963.test\nCopia HTTP: acceso-20240963.test", fillcolor="#EAF5ED"];
+    vm [label="GNS3 VM · 192.168.178.128\nAloja los equipos del laboratorio", style="rounded,dashed", fillcolor="white", color="#76899A"];
+    pc -> cloud [label="Adaptador VMnet1"];
+    cloud -> sw [label="eth0 → Ethernet1"];
+    sw -> fgt [label="Ethernet2 → Ethernet1 / port2"];
+    fgt -> kali [label="Ethernet2 / port3 → eth0"];
+    pc -> vm [style=dashed, color="#8799A8", label="SSH de gestión", constraint=false];
+}
