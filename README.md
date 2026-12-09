@@ -1,32 +1,33 @@
-# Examen final: ataque y mitigación
+# Ataque y mitigación de un portal falso
 
 **Reymond Daniel Guerrero Cruz — 2024 0963**  
-**Correo:** 20240963@itla.edu.do
+**Correo:** 20240963@itla.edu.do  
+**Fecha de las pruebas:** 9 de diciembre de 2026
 
 ## Propósito
 
-Mostrar cómo una copia de un portal interno puede recibir credenciales de
-prueba y cómo un filtro de URL en FortiGate impide volver a visitar esa copia,
-conservando disponible el portal legítimo mediante HTTPS.
-
-El escenario utiliza únicamente el laboratorio propio y una cuenta ficticia.
-Se reutiliza la infraestructura de GNS3, con evidencias nuevas del examen del
-9 de diciembre de 2026. Los equipos de la práctica anterior quedan fuera del
-segmento activo de esta demostración.
+Analizar la exposición de credenciales de prueba al utilizar una copia de
+un portal interno por HTTP y aplicar un filtro de URL en FortiGate para
+bloquear ese destino, conservando el portal legítimo disponible mediante
+HTTPS. Las pruebas corresponden a equipos propios en una red de laboratorio
+y utilizan una cuenta ficticia.
 
 ## Topología
 
-![Diagrama lógico del segmento activo](imagenes/00-topologia.png)
+![Topología lógica del laboratorio](imagenes/00-topologia.png)
 
-El PC Windows actúa como usuario. Llega al switch mediante VMnet1 y MGMTCloud.
-FortiGate enruta entre la red del usuario y la red de servicios. Kali aloja
-tanto el original HTTPS como su copia HTTP, en una misma IP y con nombres y
-puertos diferentes, para mantener el escenario en dos equipos finales.
+El PC Windows se conecta a FortiGate a través de VMnet1, MGMTCloud y el switch
+Ethernet integrado de GNS3. FortiGate separa la red de usuarios de la red de
+servicios. Kali aloja el portal original HTTPS y la copia HTTP en una misma
+dirección IP, con nombres y puertos diferentes.
 
-El diagrama es una representación lógica, no una captura de ejecución.
-El switch integrado se identifica inicialmente como `SW-LAB`; la etiqueta de
-la grabación es `SW-EF-20240963`. La nota de autoría de la topología debe mostrar
-**Reymond Daniel Guerrero Cruz — 2024 0963**.
+| Componente | Plataforma | Función |
+| --- | --- | --- |
+| FGT-20240963 | FortiOS 7.4.12 | Enrutamiento, políticas y filtro de URL |
+| SW-LAB | Switch Ethernet integrado de GNS3 | Segmento Access VLAN 99 |
+| KALI-20240963-1 | Kali Linux en Docker | Servicios HTTP y HTTPS del laboratorio |
+| PC usuario | Windows | Navegador y análisis de tráfico con Wireshark |
+| GNS3 VM | VMware | Virtualización y administración del laboratorio |
 
 ## Direccionamiento
 
@@ -37,138 +38,117 @@ la grabación es `SW-EF-20240963`. La nota de autoría de la topología debe mos
 | FGT-20240963 | port2 | 10.24.96.1/25 | Gateway de usuarios |
 | FGT-20240963 | port2, secundaria | 192.168.178.2/24 | Administración |
 | FGT-20240963 | port3 | 10.24.96.129/28 | Gateway de servicios |
-| KALI-20240963-1 | eth0 | 10.24.96.130/28 | Ambos portales del laboratorio |
-| GNS3 VM | eth0 | 192.168.178.128/24 | Virtualización y SSH |
+| KALI-20240963-1 | eth0 | 10.24.96.130/28 | Portales del laboratorio |
+| GNS3 VM | eth0 | 192.168.178.128/24 | Servidor de virtualización |
 
 La ruta del PC hacia `10.24.96.128/28` utiliza `10.24.96.1` como siguiente salto.
-Los nombres `.test` se resuelven mediante el archivo local `hosts` del PC.
-No se utiliza un filtro DNS para esta mitigación.
+Los nombres de los portales se resuelven mediante el archivo `hosts` de Windows:
 
-## Plataforma y configuración
+```text
+10.24.96.130 portal-20240963.test acceso-20240963.test
+```
 
-- FortiGate del laboratorio: FortiOS 7.4.12.
-- Switch Ethernet integrado de GNS3, configurado desde su ventana de puertos.
-- Kali Linux en Docker: imagen local `ef-kali:20240963`.
-- PC usuario: Windows con navegador y Wireshark.
+## Portal original y copia
 
-La preparación del FortiGate se realizó por CLI. El archivo
-[FGT-20240963.conf](configuraciones/FGT-20240963.conf) reúne los bloques
-funcionales del examen para el equipo existente; no es una copia completa
-de todos sus ajustes. Utiliza las políticas 1 y 2, y desactiva la política 3.
-Los ajustes ajenos al examen no se exportan en este paquete.
-
-[SW-LAB.txt](configuraciones/SW-LAB.txt) documenta los dos puertos activos del
-switch integrado, que no ofrece un comando de exportación de configuración.
-Las configuraciones de los equipos finales están separadas en sus carpetas.
-
-## Ataque: copia de un portal propio
-
-`portal_ef.py` escribe una página original y una copia del mismo contenido.
-El usuario distingue ambos destinos mediante el dominio y el protocolo:
+El programa [portal_ef.py](scripts/portal_ef.py) genera la página original y
+una copia con el mismo contenido visual. Ambos formularios utilizan
+`POST /login`, pero sus destinos tienen diferente nombre y transporte.
 
 | Portal | Dirección | Transporte |
 | --- | --- | --- |
 | Legítimo | `https://portal-20240963.test/` | HTTPS, TCP 443 |
 | Copia de prueba | `http://acceso-20240963.test/` | HTTP, TCP 80 |
 
-La única cuenta admitida es `alumno20240963`, con clave ficticia
-`Prueba-EF-20240963!`. Cuando esa cuenta se envía a la copia, el programa
-muestra el registro en su consola y lo añade a
-`/lab/ef_20240963/credenciales-prueba.jsonl`. No registra otras parejas de
-credenciales. El portal legítimo permite la sesión de prueba por HTTPS.
+La cuenta ficticia admitida es `alumno20240963`, con clave de prueba
+`Prueba-EF-20240963!`. El código del servicio HTTP registra esa pareja en la
+consola y en `/lab/ef_20240963/credenciales-prueba.jsonl` cuando recibe el
+formulario. El servicio HTTPS devuelve la respuesta de sesión legítima.
 
-### Antes: página de inicio de sesión
+### Antes: portal original
 
-![Página original creada para el examen](imagenes/01-antes-portal-original.png)
+![Página original del laboratorio](imagenes/01-antes-portal-original.png)
 
-Esta imagen muestra la página inicial. La comprobación del nombre y de HTTPS
-se ve en la captura posterior, que conserva la barra del navegador.
+### Ataque: petición HTTP con credenciales de prueba
 
-### Ataque: petición con la cuenta de prueba
+![Petición POST con los campos de prueba visibles](imagenes/02-ataque-post-credenciales.png)
 
-![POST HTTP y campos de prueba visibles en Wireshark](imagenes/02-ataque-post-credenciales.png)
+El paquete 97 muestra una petición `POST /login` desde `10.24.96.10` hacia
+`10.24.96.130:80`, con el encabezado `Host: acceso-20240963.test`. La sección
+`HTML Form URL Encoded` contiene el usuario y la clave ficticios en texto
+legible. El formulario utiliza HTTP y sus campos no están cifrados durante
+el transporte.
 
-En el paquete seleccionado, número 97, el PC `10.24.96.10` envía un
-`POST /login` a `10.24.96.130:80`. Wireshark muestra los campos de la cuenta
-de prueba en `HTML Form URL Encoded`. En HTTP estos campos son legibles
-para quien capture ese tráfico. Los formularios son visualmente iguales;
-el destino falso usa otro dominio y carece de HTTPS.
+La copia y el original comparten apariencia, pero el sitio falso utiliza
+`acceso-20240963.test` por HTTP, mientras el legítimo utiliza
+`portal-20240963.test` por HTTPS.
 
 ## Mitigación
 
-La lista `EF-URL-20240963` bloquea `acceso-20240963.test`. El perfil
-`EF-BLOQUEO-20240963` aplica esa lista a la política HTTP número 2, entre
-`port2` y `port3`, con registro habilitado. El filtrado utiliza la lista local.
+La lista estática `EF-URL-20240963` contiene una entrada Simple con acción
+Block para `acceso-20240963.test`. El perfil `EF-BLOQUEO-20240963` aplica esa
+lista al tráfico de la política HTTP número 2.
 
-La política 1 permite HTTPS y ping hacia el segmento de servicios. No se
-utiliza NAT entre las dos redes. El portal legítimo presenta un certificado
-emitido por una CA del laboratorio, instalada como confianza en el usuario
-Windows que realiza la demostración. HTTPS cifra el transporte y permite
-comprobar la identidad del nombre frente a esa CA; un sitio falso también
-podría usar HTTPS, por lo que el dominio continúa siendo importante.
+| Política | Entrada → salida | Servicios | Control |
+| --- | --- | --- | --- |
+| 1: EF-HTTPS-PING | port2 → port3 | HTTPS y PING | Acceso al segmento de servicios |
+| 2: EF-HTTP | port2 → port3 | HTTP | Perfil EF-BLOQUEO-20240963 |
 
-La regla bloquea el nombre falso definido para el examen. No equivale a
-detectar automáticamente todos los dominios de suplantación posibles.
+Ambas políticas operan sin NAT y con registro habilitado. El bloqueo se basa
+en la lista local de URL. La política HTTPS conserva el acceso al portal
+legítimo, cuyo certificado está emitido por una CA del laboratorio instalada
+en el almacén de confianza del usuario Windows.
 
-### Después: copia bloqueada
+El filtro de URL restringe el destino falso definido para la prueba. HTTPS
+cifra el transporte y permite validar el nombre del portal frente a la CA
+de confianza. La presencia de HTTPS por sí sola no garantiza que un sitio
+sea legítimo; la verificación del dominio sigue siendo necesaria.
 
-![FortiGate bloqueando el dominio de la copia](imagenes/03-despues-sitio-falso-bloqueado.png)
+### Después: sitio falso bloqueado
 
-El [log original del bloqueo](evidencias/fortigate-bloqueo.log) registra
-`action="blocked"`, `subtype="webfilter"`, `eventtype="urlfilter"`,
-`hostname="acceso-20240963.test"` y `policyid=2`. La causa es
-`Local URLfilter Block`, aunque el encabezado genérico de la página mencione
-Intrusion Prevention. El control demostrado es el filtro de URL.
+![Bloqueo del sitio falso por FortiGate](imagenes/03-despues-sitio-falso-bloqueado.png)
 
-### Después: portal legítimo disponible por HTTPS
+El [evento de FortiGate](evidencias/fortigate-bloqueo.log) identifica el
+control como `webfilter`, con evento `urlfilter`, acción `blocked` y origen
+de bloqueo `Local URLfilter Block`.
 
-![Portal legítimo por HTTPS después de aplicar el bloqueo](imagenes/04-despues-portal-legitimo-https.png)
+| Campo del evento | Valor |
+| --- | --- |
+| Origen | 10.24.96.10 |
+| Destino | 10.24.96.130:80 |
+| Host | acceso-20240963.test |
+| Política | 2 |
+| Perfil | EF-BLOQUEO-20240963 |
+| Acción | blocked |
 
-El formulario legítimo continúa disponible mientras el dominio falso está
-bloqueado. El log conserva la hora del FortiGate, `07:24:04` con zona `-0800`;
-equivale a `11:24:04` en UTC-4 el 9 de diciembre de 2026.
+La hora del evento es `2026-12-09 07:24:04 -0800`, equivalente a
+`2026-12-09 11:24:04 -0400`.
 
-## Resultados observados
+### Después: portal legítimo por HTTPS
+
+![Portal legítimo disponible mediante HTTPS](imagenes/04-despues-portal-legitimo-https.png)
+
+El navegador muestra `https://portal-20240963.test` y el formulario legítimo
+permanece disponible después del bloqueo del dominio falso.
+
+## Resultados
 
 | Prueba | Resultado | Evidencia |
 | --- | --- | --- |
-| POST HTTP de la cuenta de prueba | Usuario y clave ficticios legibles | Paquete 97 en Wireshark |
-| Visita al dominio falso con filtro | Página de bloqueo | Captura del navegador y log FortiGate |
-| Acceso al legítimo tras el bloqueo | Formulario disponible por HTTPS | Captura con URL y conexión HTTPS |
+| Envío de la cuenta ficticia por HTTP | Campos legibles en la captura | POST, paquete 97 |
+| Visita al sitio falso después del filtro | Acceso bloqueado | Página de bloqueo y evento webfilter |
+| Acceso al sitio legítimo después del filtro | Formulario disponible por HTTPS | Captura del navegador |
 
-Las capturas y el log son evidencias del examen; no sustituyen la ejecución
-en vivo. El paquete no incorpora un PCAP ni un registro JSONL reconstruidos.
-
-## Organización
+## Archivos
 
 | Carpeta | Contenido |
 | --- | --- |
-| `configuraciones/` | FortiGate, switch, red de Kali y estado de red de Windows |
-| `datos/` | Tabla de direccionamiento CSV |
+| `configuraciones/` | Configuración funcional de FortiGate, puertos del switch y red de los equipos finales |
+| `datos/` | Tabla de direccionamiento |
 | `diagramas/` | Fuente del diagrama lógico |
-| `imagenes/` | Diagrama y capturas nuevas del antes, ataque y después |
-| `evidencias/` | Log real y lectura de resultados |
-| `scripts/` | Portal, Dockerfile, utilidades y cambios de filtro |
-| `documentacion/` | Puesta en marcha y entrega |
-
-## Ejecución y entrega
-
-[Puesta en marcha](documentacion/puesta-en-marcha.md) describe los archivos y
-las comprobaciones. El TXT del guion se entrega por separado para facilitar
-la grabación. Se muestra el ataque y la recepción en directo antes de
-bloquear, después el bloqueo y su log, y finalmente HTTPS legítimo.
-
-Para incorporar los enlaces reales, ejecutar desde el repositorio:
-
-```console
-python scripts/finalizar-entrega.py
-```
-
-El programa coloca el enlace del video al inicio de este README y crea
-`ReymondDanielGuerreroCruz_20240963_EF.txt` con la URL del repositorio y la URL
-del video, en ese orden y en dos líneas. Se utilizan los enlaces definitivos
-de GitHub y YouTube. El video debe ser público o no listado, con cara, voz,
-fecha y hora visibles, y durar como máximo diez minutos.
+| `imagenes/` | Topología y capturas del antes, ataque y después |
+| `evidencias/` | Evento de bloqueo, análisis de resultados y sumas SHA-256 |
+| `scripts/` | Portal, Dockerfile y utilidades del laboratorio |
+| `documentacion/` | Arquitectura y funcionamiento de los servicios |
 
 ## Referencia técnica
 

@@ -1,105 +1,101 @@
-# Puesta en marcha
+# Arquitectura y funcionamiento
 
 **Reymond Daniel Guerrero Cruz — 2024 0963**
 
-## Laboratorio existente
+## Segmentación y recorrido del tráfico
 
-El laboratorio ya responde: se capturó el POST, el dominio falso quedó
-bloqueado y el legítimo continuó por HTTPS. No se necesita reinstalar ni
-volver a pegar la configuración completa para grabar.
+La red de usuarios es `10.24.96.0/25` y la red de servicios es
+`10.24.96.128/28`. FortiGate tiene una interfaz directamente conectada a cada
+una. El PC Windows usa una ruta estática hacia la red de servicios a través
+de `10.24.96.1`; Kali utiliza `10.24.96.129` como gateway.
 
-1. Mantener encendidos FortiGate, el switch integrado y Kali. El PC Windows
-   utiliza VMnet1 y MGMTCloud. Mantener fuera del recorrido los otros nodos.
-2. Confirmar los dos puertos Access VLAN 99 del switch y el enlace directo
-   de Kali a `port3`. El nombre del nodo se cambia en GNS3 a
-   `SW-EF-20240963`; añadir la nota de nombre completo y matrícula.
-3. Conservar simultáneamente `192.168.178.1/24` y `10.24.96.10/25` en VMnet1.
-   La ruta `10.24.96.128/28` debe apuntar a `10.24.96.1`.
-4. Mantener abierta la terminal donde corre el portal. Su cierre detiene
-   el servidor. No ejecutar una segunda instancia si la primera responde.
-5. Abrir la GUI del FortiGate en `https://10.24.96.1` con la cuenta admin del
-   laboratorio. El certificado de administración es independiente del
-   certificado del portal legítimo.
+El recorrido de una petición del navegador es:
 
-## Archivos para reproducir el escenario
+PC Windows → VMnet1 → MGMTCloud → SW-LAB → FortiGate port2 → port3 → Kali eth0.
 
-- `configuraciones/FGT-20240963.conf`: bloques CLI del escenario del examen.
-  Se aplican al equipo existente; no contienen el resto de sus ajustes.
-- `configuraciones/SW-LAB.txt`: puertos del switch integrado de GNS3.
-- `configuraciones/KALI-20240963-1/interfaces`: red estática del contenedor.
-- `configuraciones/Windows/`: direcciones, ruta y resolución local.
+Los puertos Ethernet1 y Ethernet2 del switch pertenecen a la VLAN 99 en modo
+Access. El enlace entre FortiGate port3 y Kali es directo.
 
-## Imagen Kali y portal
+## Administración
 
-La imagen local `ef-kali:20240963` ya contiene Python 3, OpenSSL y tcpdump.
-Para construirla en una GNS3 VM con salida a los repositorios de Kali:
+| Servicio | Dirección |
+| --- | --- |
+| GUI FortiGate, red de usuarios | https://10.24.96.1 |
+| GUI FortiGate, red de gestión | https://192.168.178.2 |
+| GNS3 VM | 192.168.178.128 |
 
-```sh
-sudo docker build -t ef-kali:20240963 -f scripts/Dockerfile scripts
-```
+VMnet1 mantiene las direcciones `10.24.96.10/25` y `192.168.178.1/24` en el
+PC Windows. La primera identifica al usuario de la prueba y la segunda
+proporciona conectividad de administración hacia GNS3 VM.
 
-La plantilla GNS3 usa esa imagen, un adaptador, consola telnet y comando
-inicial `/bin/bash -i`. Se configuran los directorios persistentes de GNS3
-`/etc/network` y `/lab`. El Dockerfile usa Kali rolling, por lo que una
-construcción posterior puede obtener paquetes más recientes.
+## Contenedor Kali
 
-Con Kali encendido, desde la carpeta de este repositorio en GNS3 VM:
+La imagen local `ef-kali:20240963` está definida por `scripts/Dockerfile`,
+basada en Kali rolling, e incluye Python 3, OpenSSL, tcpdump, iproute2,
+iputils-ping, curl y certificados CA. El directorio de trabajo es `/lab` y
+el comando inicial del contenedor es `/bin/bash -i`.
 
-```sh
-bash scripts/instalar-portal-en-kali.sh
-```
+| Parámetro de red | Valor |
+| --- | --- |
+| Interfaz | eth0 |
+| Dirección | 10.24.96.130 |
+| Máscara | 255.255.255.240 |
+| Gateway | 10.24.96.129 |
 
-El script entrega el comando de inicio para el contenedor detectado. También
-puede iniciarse desde la consola Kali, si el archivo ya está en `/lab`:
+## Servicio del portal
+
+`portal_ef.py` utiliza la biblioteca estándar de Python y OpenSSL para
+publicar dos servicios simultáneos:
+
+- HTTP, TCP 80: copia del portal en `acceso-20240963.test`.
+- HTTPS, TCP 443: original en `portal-20240963.test`.
+
+La ejecución del servicio utiliza:
 
 ```sh
 python3 -u /lab/portal_ef.py --data /lab/ef_20240963
 ```
 
-En una segunda terminal de GNS3 VM, consultar la última recepción:
+El programa genera `original.html` y `copia.html` con el mismo contenido.
+Valida el nombre de destino del encabezado Host y limita las solicitudes a
+la red de usuarios del laboratorio o a loopback. La cuenta admitida es
+`alumno20240963`, con clave ficticia `Prueba-EF-20240963!`.
 
-```sh
-bash scripts/ver-credenciales-prueba.sh
-```
+El servicio HTTP almacena la recepción de esa cuenta en formato JSONL:
 
-## Resolución de nombres y certificado
+| Campo | Contenido |
+| --- | --- |
+| fecha_utc | Instante de recepción en UTC |
+| ip_victima | Dirección del cliente |
+| metodo | POST |
+| host | acceso-20240963.test |
+| ruta | /login |
+| usuario | Cuenta ficticia del laboratorio |
+| clave_prueba | Clave ficticia del laboratorio |
 
-En Windows, el archivo `C:\Windows\System32\drivers\etc\hosts` contiene:
+El servicio HTTPS responde a la cuenta admitida con una confirmación de
+sesión legítima. La captura HTTP analizada corresponde al paquete 97.
 
-```text
-10.24.96.130 portal-20240963.test acceso-20240963.test
-```
+## Resolución local y certificados
 
-Los siguientes comandos de CMD descargan e instalan la CA local del portal;
-ya se ejecutaron en el usuario que mostró la conexión HTTPS correcta:
+Ambos nombres `.test` resuelven a `10.24.96.130` mediante el archivo hosts
+del PC. La CA local firma el certificado del portal HTTPS; el certificado
+contiene el nombre `portal-20240963.test` y la IP `10.24.96.130` como SAN.
+La vigencia generada es de 30 días y la versión mínima de TLS es 1.2.
 
-```bat
-curl.exe -f "http://portal-20240963.test/ca-laboratorio.crt" -o "C:\EF\ca-laboratorio.crt"
-certutil -user -f -addstore Root "C:\EF\ca-laboratorio.crt"
-```
+El certificado público de la CA se sirve en `/ca-laboratorio.crt` usando el
+nombre del portal legítimo. La confianza se establece en el almacén de
+certificados del usuario Windows. El certificado de administración del
+FortiGate pertenece a un servicio diferente del portal del laboratorio.
 
-La CA y las claves se generan en `ef_20240963/tls` en Kali. Las claves
-privadas no forman parte de este repositorio. Si se regenera la CA, se debe
-actualizar la confianza del usuario Windows antes de mostrar HTTPS.
+## Filtrado y registros
 
-## Grabación
+La configuración funcional del FortiGate está expresada en bloques CLI en
+`configuraciones/FGT-20240963.conf`. La política 1 permite HTTPS y ping desde
+port2 hacia port3. La política 2 permite HTTP bajo el perfil de filtro web
+`EF-BLOQUEO-20240963`. La política 3 está deshabilitada.
 
-Antes de grabar, permitir temporalmente la entrada del dominio falso en la
-lista estática, manteniendo el resto de la configuración. En la grabación,
-mostrar el envío de la cuenta ficticia, su recepción y el POST en Wireshark.
-Luego cambiar esa misma entrada a Block, visitar otra vez el dominio falso,
-mostrar el evento recién generado y abrir el legítimo por HTTPS.
-
-El guion usa la GUI del FortiGate para ese cambio y para consultar el log.
-Los archivos `.cli` permiten realizar los mismos cambios desde consola
-durante la preparación. Terminar siempre con el dominio falso bloqueado.
-
-## Publicación
-
-Extraer el ZIP. Subir a la raíz del repositorio el contenido de la carpeta
-del examen, con README.md al mismo nivel que configuraciones e imagenes.
-Publicar el video en YouTube, como público o no listado. Ejecutar
-`python scripts/finalizar-entrega.py` en Windows, introducir ambos enlaces
-reales y subir el README actualizado. Entregar el TXT de dos líneas que se
-crea en la raíz. El TXT del guion es una ayuda para grabar y no sustituye
-el archivo de enlaces solicitado por el examen.
+La lista `EF-URL-20240963`, tabla 20, aplica Block al nombre de la copia.
+El perfil utiliza inspección flow y la lista local. El registro en memoria
+contiene el evento `urlfilter` con acción `blocked` para el acceso HTTP
+desde `10.24.96.10` hacia `10.24.96.130`.

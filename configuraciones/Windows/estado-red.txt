@@ -1,18 +1,16 @@
 Reymond Daniel Guerrero Cruz — 2024 0963
+Configuración de red del PC usuario
 
 Adaptador: VMware Network Adapter VMnet1
-Dirección del PC usuario: 10.24.96.10/25
-Dirección adicional para gestionar la VM: 192.168.178.1/24
-Ruta persistente de destino: 10.24.96.128/28
-Siguiente salto de esa ruta: 10.24.96.1
-GNS3 VM: 192.168.178.128
-GUI FortiGate: https://10.24.96.1
-GUI FortiGate por dirección secundaria: https://192.168.178.2
+Dirección del usuario: 10.24.96.10/25
+Dirección adicional de gestión: 192.168.178.1/24
+Ruta persistente: 10.24.96.128/28 vía 10.24.96.1
+Servidor GNS3 VM: 192.168.178.128
+Administración FortiGate: https://10.24.96.1
+Administración secundaria FortiGate: https://192.168.178.2
 
-Las dos direcciones deben coexistir en VMnet1. La dirección de gestión
-permite conservar la conexión con GNS3 VM mientras se utiliza el PC como
-víctima del laboratorio. No se debe reemplazar una dirección por la otra.
+Resolución local de nombres:
+10.24.96.130 portal-20240963.test acceso-20240963.test
 
-Entradas locales de hosts: consultar hosts-laboratorio.txt.
-Certificado de confianza: CA local generada por portal_ef.py e instalada
-en el almacén de certificados del usuario de Windows que abre el navegador.
+Certificado de confianza: CA local generada por portal_ef.py, instalada
+en el almacén de certificados del usuario Windows de la prueba.

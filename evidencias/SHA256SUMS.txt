@@ -1,4 +1,4 @@
-b72b6d3c9a1010d0f7e10c5a028a7abc889b7f81ec26275aec1a8b1b01218d3e  imagenes/00-topologia.png
+12b56759717da365faa6d15eb637f0a2a7d0b1cdc7d5f82606dce8ef3cb2a288  imagenes/00-topologia.png
 a762997a001baa8149e8698e6b4e0eef01728be8cdeba69c83bb227ac911d858  imagenes/01-antes-portal-original.png
 a76d48e8583b53580ea24de8c1a8a62abfcbd8075f2feed662f7c2fbf00fd78a  imagenes/02-ataque-post-credenciales.png
 8e4b992a7e0e6c58bf892ea37da00bb2a7b7c886a0731d3cc5ddee9652afbd99  imagenes/03-despues-sitio-falso-bloqueado.png
